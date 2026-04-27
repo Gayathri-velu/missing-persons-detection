@@ -1,0 +1,477 @@
+{% load static %}
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Search Missing Person</title>
+    <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #1a1a2e;
+            padding: 20px;
+            color: white;
+        }
+        h1 { color: #e94560; text-align: center; }
+        .container {
+            background: #16213e;
+            padding: 30px;
+            border-radius: 10px;
+            max-width: 700px;
+            margin: auto;
+            box-shadow: 0 2px 20px rgba(0,0,0,0.5);
+        }
+        .btn {
+            width: 100%;
+            padding: 12px;
+            background-color: #e94560;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        .btn:hover { background-color: #c73652; }
+        .btn-blue { background-color: #0f3460; }
+        .btn-blue:hover { background-color: #1a4a7a; }
+        input[type="file"] {
+            width: 100%;
+            padding: 10px;
+            margin: 8px 0;
+            border: 1px solid #444;
+            border-radius: 5px;
+            background: #0f3460;
+            color: white;
+            box-sizing: border-box;
+        }
+        #webcam-section {
+            display: none;
+            margin-top: 20px;
+            text-align: center;
+        }
+        #video-container {
+            position: relative;
+            display: inline-block;
+            width: 100%;
+        }
+        #webcam {
+            width: 100%;
+            border-radius: 10px;
+            display: block;
+        }
+        #overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 10px;
+        }
+        #status-text {
+            font-size: 16px;
+            font-weight: bold;
+            margin-top: 10px;
+            color: #00d4ff;
+        }
+        #result-overlay {
+            display: none;
+            background: #0f3460;
+            border: 2px solid #00ff88;
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 15px;
+            text-align: left;
+        }
+        #result-overlay h3 { color: #00ff88; margin: 0 0 10px 0; }
+        #result-overlay p { color: #ccc; margin: 5px 0; }
+        #result-overlay img {
+            width: 120px;
+            border-radius: 8px;
+            margin-top: 10px;
+        }
+        .no-match {
+            display: none;
+            background: #3d0000;
+            border: 2px solid #e94560;
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: 15px;
+            text-align: center;
+            color: #e94560;
+            font-weight: bold;
+        }
+        .divider {
+            text-align: center;
+            margin: 20px 0;
+            color: #666;
+            font-size: 18px;
+        }
+        .result-card {
+            background: #16213e;
+            padding: 20px;
+            margin: 15px auto;
+            border-radius: 10px;
+            max-width: 700px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+            border-left: 5px solid #00ff88;
+        }
+        .result-card h3 { color: #00ff88; }
+        .result-card p { color: #ccc; }
+        a {
+            display: block;
+            text-align: center;
+            margin-top: 15px;
+            color: #00d4ff;
+        }
+        #loading-text {
+            color: #ffaa00;
+            text-align: center;
+            font-size: 14px;
+        }
+        #canvas { display: none; }
+        #searching-text {
+            display: none;
+            color: #ffaa00;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔎 Missing Person Detection System</h1>
+    <div class="container">
+        <div class="container">
+
+    <!-- Video Upload Option -->
+    <h3>🎥 Upload Surveillance Video</h3>
+    <input type="file" id="video-input" accept="video/*" style="width:100%; padding:10px; margin:8px 0; border:1px solid #444; border-radius:5px; background:#0f3460; color:white; box-sizing:border-box;">
+    <button class="btn" onclick="uploadVideo()" style="background:#ff6b00;">🎬 Scan Video for Missing Person</button>
+
+    <div id="video-progress" style="display:none; margin-top:15px; text-align:center;">
+        <p style="color:#ffaa00; font-weight:bold;">⏳ Scanning video frames... Please wait...</p>
+        <div style="background:#333; border-radius:10px; height:20px; margin-top:10px;">
+            <div id="progress-bar" style="background:#e94560; height:20px; border-radius:10px; width:0%; transition:width 0.5s;"></div>
+        </div>
+    </div>
+
+    <div id="video-result" style="display:none; margin-top:15px; background:#0f3460; border:2px solid #00ff88; border-radius:10px; padding:20px;">
+        <h3 style="color:#00ff88;">✅ Match Found in Video!</h3>
+        <p><b>Name:</b> <span id="vid-name"></span></p>
+        <p><b>Age:</b> <span id="vid-age"></span></p>
+        <p><b>Gender:</b> <span id="vid-gender"></span></p>
+        <p><b>Location:</b> <span id="vid-location"></span></p>
+        <p><b>Confidence:</b> <span id="vid-confidence"></span>%</p>
+        <p><b>Found at Timestamp:</b> ⏱️ <span id="vid-timestamp"></span></p>
+        <img id="vid-photo" src="" width="150px" style="border-radius:8px; margin-top:10px;">
+    </div>
+
+    <div id="video-no-match" style="display:none; margin-top:15px; background:#3d0000; border:2px solid #e94560; border-radius:10px; padding:15px; text-align:center; color:#e94560; font-weight:bold;">
+        ❌ No Missing Person Found in Video
+    </div>
+
+    <div style="text-align:center; margin:20px 0; color:#666; font-size:18px;">— OR —</div>
+
+    
+
+
+       <h3>🎥 Surveillance Mode</h3>
+        <p id="loading-text">⏳ Loading AI models...</p>
+        <button class="btn btn-blue" onclick="startWebcam()" id="start-btn" disabled>🎥 Start Surveillance</button>
+
+        <div id="webcam-section">
+            <div id="video-container">
+                <video id="webcam" autoplay playsinline muted></video>
+                <canvas id="overlay"></canvas>
+            </div>
+            <p id="status-text">🔍 Scanning for face...</p>
+            <p id="searching-text">⏳ Searching database...</p>
+
+            <!-- Result shown ON screen without closing camera -->
+            <div id="result-overlay">
+                <h3>✅ MATCH FOUND!</h3>
+                <p><b>Name:</b> <span id="res-name"></span></p>
+                <p><b>Age:</b> <span id="res-age"></span></p>
+                <p><b>Gender:</b> <span id="res-gender"></span></p>
+                <p><b>Last Location:</b> <span id="res-location"></span></p>
+                <p><b>Confidence:</b> <span id="res-confidence"></span>%</p>
+                <img id="res-photo" src="" alt="Photo">
+                <br>
+                <button class="btn" onclick="resetSearch()" style="margin-top:10px;">🔄 Search Again</button>
+                <button class="btn" onclick="stopWebcam()" style="background:#555; margin-top:5px;">❌ Stop Camera</button>
+            </div>
+
+            <div class="no-match" id="no-match-div">
+                ❌ No Match Found — Keep scanning...
+                <br><small>Camera will continue searching</small>
+            </div>
+
+            <button class="btn" onclick="stopWebcam()" style="background-color:#555; margin-top:10px;" id="stop-btn">❌ Stop Camera</button>
+        </div>
+
+        <canvas id="canvas"></canvas>
+
+        <a href="/">← Back to Home</a>
+    </div>
+
+
+    <script>
+        let stream = null;
+        let scanInterval = null;
+        let isSearching = false;
+        let matchFound = false;
+        let modelsLoaded = false;
+        const CSRF_TOKEN = "{{ csrf_token }}";
+
+        async function loadModels() {
+            try {
+                const MODEL_URL = "{% static 'models' %}";
+                await Promise.all([
+                    faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+                    faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODEL_URL),
+                    faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL),
+                ]);
+                modelsLoaded = true;
+                document.getElementById('loading-text').innerText = '✅ AI Models loaded!';
+                document.getElementById('start-btn').disabled = false;
+            } catch(err) {
+                document.getElementById('loading-text').innerText = '⚠️ Using basic detection';
+                document.getElementById('start-btn').disabled = false;
+            }
+        }
+
+        loadModels();
+
+        async function startWebcam() {
+            document.getElementById('webcam-section').style.display = 'block';
+            document.getElementById('stop-btn').style.display = 'block';
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: 'user', width: 640, height: 480 }
+                });
+                const video = document.getElementById('webcam');
+                video.srcObject = stream;
+
+                video.onloadedmetadata = () => {
+                    const overlay = document.getElementById('overlay');
+                    overlay.width = video.videoWidth;
+                    overlay.height = video.videoHeight;
+                    overlay.style.width = '100%';
+                    overlay.style.height = '100%';
+                    startDetectionLoop();
+                };
+            } catch (err) {
+                alert('Could not access webcam: ' + err.message);
+            }
+        }
+
+        async function startDetectionLoop() {
+            const video = document.getElementById('webcam');
+            const overlay = document.getElementById('overlay');
+            const ctx = overlay.getContext('2d');
+
+            scanInterval = setInterval(async () => {
+                if (isSearching || matchFound || video.readyState !== 4) return;
+
+                ctx.clearRect(0, 0, overlay.width, overlay.height);
+
+                let faceBox = null;
+
+                if (modelsLoaded) {
+                    const detections = await faceapi
+                        .detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({
+                            inputSize: 320,
+                            scoreThreshold: 0.25
+                        }))
+                        .withFaceLandmarks(true);
+
+                    if (detections && detections.length > 0) {
+                        detections.forEach(det => {
+                            const box = det.detection.box;
+                            const score = (det.detection.score * 100).toFixed(1);
+                            const scaleX = overlay.width / video.videoWidth;
+                            const scaleY = overlay.height / video.videoHeight;
+                            const x = box.x * scaleX;
+                            const y = box.y * scaleY;
+                            const w = box.width * scaleX;
+                            const h = box.height * scaleY;
+
+                            // Draw green box
+                            ctx.strokeStyle = '#00ff88';
+                            ctx.lineWidth = 3;
+                            ctx.strokeRect(x, y, w, h);
+
+                            // Label background
+                            ctx.fillStyle = '#00ff88';
+                            ctx.fillRect(x, y - 30, w, 30);
+
+                            // Label text
+                            ctx.fillStyle = '#000';
+                            ctx.font = 'bold 14px Arial';
+                            ctx.fillText(`Scanning... ${score}%`, x + 5, y - 10);
+
+                            faceBox = { x, y, w, h };
+                        });
+                    }
+                }
+
+                // If face found, send to server via AJAX
+                if (faceBox && !isSearching) {
+                    isSearching = true;
+                    document.getElementById('status-text').innerText = '⏳please stay still   Searching database...';
+                    document.getElementById('searching-text').style.display = 'block';
+
+                    // Capture frame
+                    const canvas = document.getElementById('canvas');
+                    canvas.width = video.videoWidth;
+                    canvas.height = video.videoHeight;
+                    canvas.getContext('2d').drawImage(video, 0, 0);
+                    const imgData = canvas.toDataURL('image/jpeg', 1.0);
+                    // Send to server
+                    try {
+                        const response = await fetch('/search-ajax/', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-CSRFToken': CSRF_TOKEN
+                            },
+                            body: JSON.stringify({ webcam_image: imgData })
+                        });
+
+                        const result = await response.json();
+                        document.getElementById('searching-text').style.display = 'none';
+
+                        if (result.found) {
+                            matchFound = true;
+                            clearInterval(scanInterval);
+
+                            // Show green box with name on camera
+                            if (faceBox) {
+                                ctx.strokeStyle = '#00ff88';
+                                ctx.lineWidth = 4;
+                                ctx.strokeRect(faceBox.x, faceBox.y, faceBox.w, faceBox.h);
+                                ctx.fillStyle = '#00ff88';
+                                ctx.fillRect(faceBox.x, faceBox.y - 35, faceBox.w, 35);
+                                ctx.fillStyle = '#000';
+                                ctx.font = 'bold 15px Arial';
+                                ctx.fillText(`✅ ${result.name} | ${result.confidence}%`, faceBox.x + 5, faceBox.y - 12);
+                            }
+
+                            // Show result panel below camera
+                            document.getElementById('status-text').innerText = '✅ Match Found!';
+                            document.getElementById('res-name').innerText = result.name;
+                            document.getElementById('res-age').innerText = result.age;
+                            document.getElementById('res-gender').innerText = result.gender;
+                            document.getElementById('res-location').innerText = result.location;
+                            document.getElementById('res-confidence').innerText = result.confidence;
+                            document.getElementById('res-photo').src = result.photo;
+                            document.getElementById('result-overlay').style.display = 'block';
+                            document.getElementById('stop-btn').style.display = 'none';
+
+                        } else {
+                            // No match — show briefly then continue scanning
+                            document.getElementById('no-match-div').style.display = 'block';
+                            document.getElementById('status-text').innerText = '🔍 Scanning...';
+                            setTimeout(() => {
+                                document.getElementById('no-match-div').style.display = 'none';
+                                isSearching = false;
+                            }, 2000);
+                        }
+
+                    } catch(err) {
+                        console.error('Search error:', err);
+                        isSearching = false;
+                    }
+                }
+
+            }, 600);
+        }
+
+        function resetSearch() {
+            matchFound = false;
+            isSearching = false;
+            document.getElementById('result-overlay').style.display = 'none';
+            document.getElementById('no-match-div').style.display = 'none';
+            document.getElementById('status-text').innerText = '🔍 Scanning for face...';
+            document.getElementById('stop-btn').style.display = 'block';
+            startDetectionLoop();
+        }
+
+        function stopWebcam() {
+            if (stream) stream.getTracks().forEach(t => t.stop());
+            if (scanInterval) clearInterval(scanInterval);
+            document.getElementById('webcam-section').style.display = 'none';
+            matchFound = false;
+            isSearching = false;
+        }
+        // Fake progress bar while video is being scanned
+function simulateProgress() {
+    let width = 0;
+    const bar = document.getElementById('progress-bar');
+    const interval = setInterval(() => {
+        if (width >= 90) {
+            clearInterval(interval);
+        } else {
+            width += 2;
+            bar.style.width = width + '%';
+        }
+    }, 500);
+    return interval;
+}
+
+async function uploadVideo() {
+    const fileInput = document.getElementById('video-input');
+    const file = fileInput.files[0];
+
+    if (!file) {
+        alert('Please select a video file first!');
+        return;
+    }
+
+    // Show progress
+    document.getElementById('video-progress').style.display = 'block';
+    document.getElementById('video-result').style.display = 'none';
+    document.getElementById('video-no-match').style.display = 'none';
+
+    const progressInterval = simulateProgress();
+
+    // Create form data
+    const formData = new FormData();
+    formData.append('video', file);
+    formData.append('csrfmiddlewaretoken', CSRF_TOKEN);
+
+    try {
+        const response = await fetch('/search-video/', {
+            method: 'POST',
+            body: formData
+        });
+
+        const result = await response.json();
+
+        // Complete progress bar
+        clearInterval(progressInterval);
+        document.getElementById('progress-bar').style.width = '100%';
+        document.getElementById('video-progress').style.display = 'none';
+
+        if (result.found) {
+            document.getElementById('vid-name').innerText = result.name;
+            document.getElementById('vid-age').innerText = result.age;
+            document.getElementById('vid-gender').innerText = result.gender;
+            document.getElementById('vid-location').innerText = result.location;
+            document.getElementById('vid-confidence').innerText = result.confidence;
+            document.getElementById('vid-timestamp').innerText = result.timestamp;
+            document.getElementById('vid-photo').src = result.photo;
+            document.getElementById('video-result').style.display = 'block';
+        } else {
+            document.getElementById('video-no-match').style.display = 'block';
+        }
+
+    } catch(err) {
+        clearInterval(progressInterval);
+        document.getElementById('video-progress').style.display = 'none';
+        alert('Error scanning video: ' + err.message);
+    }
+}
+
+    </script>
+</body>
+</html>

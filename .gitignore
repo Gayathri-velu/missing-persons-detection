@@ -1,0 +1,9 @@
+venv/
+web_portal/db.sqlite3
+web_portal/media/
+web_portal/static/models/
+web_portal/static/chart.min.js
+__pycache__/
+*.pyc
+*.pyo
+.env

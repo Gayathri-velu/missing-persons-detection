@@ -1,0 +1,271 @@
+{% load static %}
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Dashboard - Missing Persons System</title>
+    
+   <script src="{% static 'chart.min.js' %}"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #1a1a2e;
+            color: white;
+            padding: 20px;
+        }
+        h1 {
+            text-align: center;
+            color: #e94560;
+            margin-bottom: 30px;
+            font-size: 28px;
+        }
+        .stats-container {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            margin-bottom: 30px;
+        }
+        .stat-card {
+            background: #16213e;
+            padding: 25px 35px;
+            border-radius: 12px;
+            text-align: center;
+            min-width: 180px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+        .stat-card h2 {
+            font-size: 48px;
+            margin-bottom: 8px;
+        }
+        .stat-card p {
+            font-size: 14px;
+            color: #aaa;
+        }
+        .red { border-top: 4px solid #e94560; }
+        .red h2 { color: #e94560; }
+        .green { border-top: 4px solid #00ff88; }
+        .green h2 { color: #00ff88; }
+        .blue { border-top: 4px solid #00d4ff; }
+        .blue h2 { color: #00d4ff; }
+        .charts-container {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-bottom: 30px;
+        }
+        .chart-card {
+            background: #16213e;
+            padding: 20px;
+            border-radius: 12px;
+            width: 350px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+        .chart-card h3 {
+            color: #00d4ff;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+        .recent-table {
+            background: #16213e;
+            border-radius: 12px;
+            padding: 20px;
+            max-width: 900px;
+            margin: auto;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+        .recent-table h3 {
+            color: #00d4ff;
+            margin-bottom: 15px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th {
+            background: #0f3460;
+            padding: 12px;
+            text-align: left;
+            color: #00d4ff;
+        }
+        td {
+            padding: 10px 12px;
+            border-bottom: 1px solid #333;
+            color: #ccc;
+        }
+        tr:hover { background: #0f3460; }
+        .status-missing {
+            color: #e94560;
+            font-weight: bold;
+        }
+        .status-found {
+            color: #00ff88;
+            font-weight: bold;
+        }
+        .nav-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+        .nav-btn {
+            padding: 10px 25px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-size: 15px;
+            font-weight: bold;
+        }
+        .btn-red { background: #e94560; color: white; }
+        .btn-blue { background: #0f3460; color: white; }
+        .btn-green { background: #00ff88; color: #000; }
+    </style>
+</head>
+<body>
+    <h1>📊 Missing Persons Detection Dashboard</h1>
+
+    <!-- Navigation -->
+    <div class="nav-buttons">
+        <a href="/" class="nav-btn btn-blue">🏠 Home</a>
+        <a href="/report/" class="nav-btn btn-red">📋 Report Missing</a>
+        <a href="/search/" class="nav-btn btn-green" style="color:#000;">🎥 Surveillance</a>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="stats-container">
+        <div class="stat-card blue">
+            <h2>{{ total_registered }}</h2>
+            <p>Total Registered</p>
+        </div>
+        <div class="stat-card red">
+            <h2>{{ total_missing }}</h2>
+            <p>Still Missing</p>
+        </div>
+        <div class="stat-card green">
+            <h2>{{ total_found }}</h2>
+            <p>Found / Recovered</p>
+        </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="charts-container">
+        <div class="chart-card">
+            <h3>📈 Missing vs Found</h3>
+            <canvas id="pieChart"></canvas>
+        </div>
+        <div class="chart-card">
+            <h3>👥 Gender Distribution</h3>
+            <canvas id="genderChart"></canvas>
+        </div>
+    </div>
+
+    <!-- Recent Records -->
+    <div class="recent-table">
+        <h3>🕐 Recently Reported Missing Persons</h3>
+        <table>
+            <tr>
+                <th>Name</th>
+                <th>Age</th>
+                <th>Gender</th>
+                <th>Location</th>
+                <th>Date Reported</th>
+                <th>Status</th>
+            </tr>
+            {% for person in recent_missing %}
+            <tr>
+                <td>{{ person.name }}</td>
+                <td>{{ person.age }}</td>
+                <td>{{ person.gender }}</td>
+                <td>{{ person.location }}</td>
+                <td>{{ person.date_reported }}</td>
+                <td>
+                    {% if person.is_found %}
+                        <span class="status-found">✅ Found</span>
+                    {% else %}
+                        <span class="status-missing">❌ Missing</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="6" style="text-align:center; color:#aaa;">No records yet</td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <script>
+    window.onload = function() {
+        const totalMissing = parseInt(document.getElementById('total-missing').value);
+        const totalFound = parseInt(document.getElementById('total-found').value);
+        const maleCount = parseInt(document.getElementById('male-count').value);
+        const femaleCount = parseInt(document.getElementById('female-count').value);
+        const otherCount = parseInt(document.getElementById('other-count').value);
+
+        // Pie Chart
+        const pieCtx = document.getElementById('pieChart').getContext('2d');
+        new Chart(pieCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Still Missing', 'Found'],
+                datasets: [{
+                    data: [totalMissing, totalFound],
+                    backgroundColor: ['#e94560', '#00ff88'],
+                    borderColor: ['#c73652', '#00cc6a'],
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: {
+                    legend: {
+                        labels: { color: 'white', font: { size: 14 } }
+                    }
+                }
+            }
+        });
+
+        // Gender Chart
+        const genderCtx = document.getElementById('genderChart').getContext('2d');
+        new Chart(genderCtx, {
+            type: 'bar',
+            data: {
+                labels: ['Male', 'Female', 'Other'],
+                datasets: [{
+                    label: 'Count',
+                    data: [maleCount, femaleCount, otherCount],
+                    backgroundColor: ['#00d4ff', '#ff6b9d', '#ffaa00'],
+                    borderRadius: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: { color: 'white', stepSize: 1 },
+                        grid: { color: '#333' }
+                    },
+                    x: {
+                        ticks: { color: 'white' },
+                        grid: { color: '#333' }
+                    }
+                }
+            }
+        });
+    }
+</script>
+<input type="hidden" id="total-missing" value="{{ total_missing }}">
+<input type="hidden" id="total-found" value="{{ total_found }}">
+<input type="hidden" id="total-registered" value="{{ total_registered }}">
+<input type="hidden" id="male-count" value="{{ male_count }}">
+<input type="hidden" id="female-count" value="{{ female_count }}">
+<input type="hidden" id="other-count" value="{{ other_count }}">
+</body>
+</html>
